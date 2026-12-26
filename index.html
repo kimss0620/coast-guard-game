@@ -1,0 +1,777 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>해양경찰 경비대</title>
+<meta name="claude:search" content="3D 바다 러너 게임. 해양경찰 경비함을 몰고 세 개의 항로를 좌우로 바꾸며 암초, 부표, 표류 컨테이너, 밀수선을 피하고 물에 빠진 사람을 구조합니다. 하늘 그라데이션과 물결 포말이 있는 세로형 화면에 항해 거리가 크게 표시되는 엔드리스 러너 장르입니다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@500;700;900&family=Outfit:wght@600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--deep:#061830;--navy:#0b2545;--ink:#fff;--or:#ff6b1a;--glass:rgba(8,30,58,.55);--line:rgba(255,255,255,.18)}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:radial-gradient(120% 80% at 50% 0%,#12406b,var(--deep));color:var(--ink);font:16px/1.5 "Noto Sans KR",system-ui,sans-serif;overflow:hidden}
+#game{position:relative;height:100dvh;aspect-ratio:9/16;max-width:100vw;margin:0 auto;overflow:hidden;background:#cfe7f3;user-select:none;-webkit-user-select:none}
+@media(min-width:700px){#game{height:calc(100dvh - 32px);margin-top:16px;border-radius:24px;box-shadow:0 0 0 1px #ffffff1f,0 30px 90px #000a}}
+canvas{display:block;width:100%;height:100%;touch-action:none}
+.glass{background:var(--glass);border:1px solid var(--line);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+
+#hud{position:absolute;inset:0 0 auto;padding:14px;display:grid;grid-template-columns:1fr auto 1fr;gap:8px;align-items:start;pointer-events:none;transition:opacity .5s}
+#game[data-state=ready] #hud{opacity:0}
+#hpBox{justify-self:start;padding:8px 12px;border-radius:14px;font-size:12px;font-weight:700;letter-spacing:.02em}
+#hp{display:flex;gap:4px;margin-top:4px}
+#hp i{width:20px;height:8px;border-radius:4px;background:#ffffff2e;transition:background .2s}
+#hp i.on{background:var(--or);box-shadow:0 0 8px #ff6b1a88}
+#mid{display:grid;justify-items:center;gap:6px}
+#dist{padding:6px 18px 4px;border-radius:18px;font:800 40px/1 Outfit,sans-serif;font-variant-numeric:tabular-nums}
+#dist small{font-size:16px;font-weight:600;margin-left:3px;opacity:.8}
+#rescue{padding:3px 12px;border-radius:99px;font-size:13px;font-weight:700}
+#pauseBtn{justify-self:end;pointer-events:auto;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;color:#fff;cursor:pointer;padding:0}
+
+.panel{position:absolute;inset:0;padding:24px 22px calc(26px + env(safe-area-inset-bottom));display:flex;flex-direction:column;justify-content:flex-end;align-items:center}
+.panel[hidden]{display:none}
+#start{background:linear-gradient(to bottom,rgba(6,24,48,0) 30%,rgba(6,24,48,.72) 52%,rgba(6,24,48,.96) 78%)}
+#paused,#over{justify-content:center;background:rgba(6,24,48,.55)}
+.card{width:100%;max-width:360px;text-align:center}
+.emblem{display:block;margin:0 auto 10px;filter:drop-shadow(0 6px 14px #0008)}
+.sub{margin:0;font-size:14px;font-weight:700;color:#ffb48a}
+h1{font:900 44px/1.08 "Noto Sans KR",sans-serif;margin:4px 0 10px;letter-spacing:-.02em;text-shadow:0 4px 24px #0009}
+h2{font:900 32px/1.1 "Noto Sans KR",sans-serif;margin:0 0 6px}
+.lead{margin:0;opacity:.85;font-size:15px}
+.rules{list-style:none;padding:0;margin:18px 0 14px;display:grid;grid-template-columns:1fr 1fr;gap:8px;text-align:left}
+.rules li{display:flex;gap:10px;align-items:center;border-radius:14px;padding:10px;font-size:13px;line-height:1.35}
+.ico{flex:none;width:34px;height:34px;border-radius:10px;display:grid;place-items:center;background:#ffffff14}
+.best{font-size:13px;opacity:.8;margin:0 0 12px}
+.best b{font-family:Outfit,sans-serif;font-size:16px}
+button.go{width:100%;height:58px;border:0;border-radius:16px;background:linear-gradient(#ff8a3d,#ff6b1a);color:#fff;font:900 20px "Noto Sans KR",sans-serif;cursor:pointer;box-shadow:0 10px 30px #ff6b1a55,inset 0 1px 0 #ffffff55}
+button.go:active{transform:translateY(2px)}
+button:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.sheet{border-radius:24px;padding:26px 20px 20px}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:18px 0 14px}
+.stats div{background:#ffffff12;border-radius:14px;padding:10px}
+.stats span{display:block;font-size:12px;opacity:.75}
+.stats strong{font:800 26px/1.2 Outfit,sans-serif}
+#newRec{display:inline-block;margin:0 0 12px;padding:3px 12px;border-radius:99px;background:#ffd23f;color:var(--navy);font-weight:900;font-size:13px}
+#newRec[hidden]{display:none}
+#flash{position:absolute;inset:0;background:radial-gradient(transparent 40%,#ff2a2acc);opacity:0;pointer-events:none;transition:opacity .4s}
+.pop{position:absolute;left:50%;top:34%;transform:translateX(-50%);white-space:nowrap;padding:6px 16px;border-radius:99px;background:var(--glass);border:1px solid var(--line);font:900 18px "Noto Sans KR",sans-serif;pointer-events:none;animation:up 1s ease-out forwards}
+.pop.good{color:#ffd23f}.pop.fix{color:#7dffb0}
+@keyframes up{to{transform:translate(-50%,-56px);opacity:0}}
+#loading{position:absolute;inset:0;display:grid;place-items:center;background:var(--deep);color:#fff;padding:24px;text-align:center}
+@media(prefers-reduced-motion:reduce){.pop{animation:none}#flash,#hud{transition:none}}
+@media(max-height:640px){.rules{display:none}h1{font-size:36px}}
+</style>
+</head>
+<body>
+<main id="game" data-state="ready">
+  <canvas id="c" aria-label="게임 화면"></canvas>
+  <div id="hud">
+    <div id="hpBox" class="glass">선체<div id="hp"><i class="on"></i><i class="on"></i><i class="on"></i></div></div>
+    <div id="mid">
+      <div id="dist" class="glass"><span id="dnum">0</span><small>m</small></div>
+      <div id="rescue" class="glass">구조 0명</div>
+    </div>
+    <button id="pauseBtn" class="glass" aria-label="일시정지"><svg width="16" height="16" viewBox="0 0 16 16" fill="#fff"><rect x="3" y="2" width="3.5" height="12" rx="1"/><rect x="9.5" y="2" width="3.5" height="12" rx="1"/></svg></button>
+  </div>
+  <div id="flash"></div>
+
+  <section id="start" class="panel">
+    <div class="card">
+      <svg class="emblem" width="64" height="64" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="29" fill="#0b2545" stroke="#ff6b1a" stroke-width="3"/><g fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="32" cy="17" r="4"/><path d="M32 21v26M23 28h18M16 38c2 8 9 11 16 11s14-3 16-11M13 42l3-4.5 4.5 3M51 42l-3-4.5-4.5 3"/></g></svg>
+      <p class="sub">바다 위의 안전을 지키는</p>
+      <h1>해양경찰 경비대</h1>
+      <p class="lead">경비함을 몰고 위험한 바다를 순찰하세요.<br>멀리 갈수록 배가 빨라집니다.</p>
+      <ul class="rules">
+        <li class="glass"><span class="ico"><svg width="22" height="14" viewBox="0 0 22 14" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2L1 7l5 5M16 2l5 5-5 5"/></svg></span>← → 키나 터치로 항로 변경</li>
+        <li class="glass"><span class="ico"><svg width="22" height="18" viewBox="0 0 22 18"><path d="M3 18L0 9 6 1h9l7 8-3 9z" fill="#8a949c"/><path d="M6 1h9l-3 7H5z" fill="#b4bcc2"/></svg></span>암초와 밀수선 피하기</li>
+        <li class="glass"><span class="ico"><svg width="22" height="22" viewBox="0 0 22 22"><circle cx="11" cy="11" r="8" fill="none" stroke="#ff6b1a" stroke-width="5"/><path d="M11 3v3M11 16v3M3 11h3M16 11h3" stroke="#fff" stroke-width="2.4"/></svg></span>요구조자 구조 +50점</li>
+        <li class="glass"><span class="ico"><svg width="20" height="20" viewBox="0 0 20 20"><rect x="1" y="4" width="18" height="15" rx="3" fill="#ffd23f"/><path d="M7 4V2h6v2" stroke="#ffd23f" stroke-width="2" fill="none"/><path d="M10 8v7M6.5 11.5h7" stroke="#d62828" stroke-width="2.6"/></svg></span>수리 키트 선체 회복</li>
+      </ul>
+      <p class="best">최고 점수 <b id="bestStart">0</b></p>
+      <button class="go" id="startBtn">출항하기</button>
+    </div>
+  </section>
+
+  <section id="paused" class="panel" hidden>
+    <div class="card sheet glass">
+      <h2>일시정지</h2>
+      <p class="lead" style="margin-bottom:20px">잠시 닻을 내렸어요.</p>
+      <button class="go" id="resumeBtn">계속 순찰</button>
+    </div>
+  </section>
+
+  <section id="over" class="panel" hidden>
+    <div class="card sheet glass">
+      <h2>순찰 종료</h2>
+      <p class="lead">경비함이 크게 손상되어 귀항합니다.</p>
+      <div class="stats">
+        <div><span>항해 거리</span><strong id="oDist">0m</strong></div>
+        <div><span>구조 인원</span><strong id="oRes">0명</strong></div>
+        <div><span>점수</span><strong id="oScore">0</strong></div>
+        <div><span>최고 점수</span><strong id="oBest">0</strong></div>
+      </div>
+      <p id="newRec" hidden>신기록 달성!</p>
+      <button class="go" id="againBtn">다시 출항</button>
+    </div>
+  </section>
+
+  <div id="loading">바다를 준비하는 중…</div>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+{
+const $ = i => document.getElementById(i);
+const game = $('game'), canvas = $('c');
+const LANES = [-3, 0, 3], SHIP_Z = 2, MAX_HP = 3;
+const KEY = 'coast-guard-best';
+let best = 0;
+try { best = +localStorage.getItem(KEY) || 0 } catch (e) {}
+
+let booted = false, api = null;
+function showError(msg) {
+  let el = $('loading');
+  if (!el) { el = document.createElement('div'); el.id = 'loading'; game.append(el) }
+  el.textContent = msg;
+}
+function boot(data) {
+  if (data && data.best > best) { best = data.best; $('bestStart').textContent = best }
+  if (booted) return;
+  booted = true;
+  $('bestStart').textContent = best;
+  if (!window.THREE) { showError('3D 화면을 불러오지 못했어요. 인터넷 연결을 확인한 뒤 새로고침해 주세요.'); return }
+  try {
+    api = init();
+    $('loading')?.remove();
+  } catch (e) {
+    const gl = /WebGL|context/i.test(String(e && e.message));
+    showError(gl
+      ? '이 브라우저에서 3D 그래픽(WebGL)을 켤 수 없어요. 브라우저 설정에서 "하드웨어 가속"을 켜거나 Chrome·Safari 최신 버전으로 열어 주세요.'
+      : '게임을 시작하지 못했어요. 오류 내용: ' + (e && e.message));
+  }
+}
+$('startBtn').onclick = () => api ? api.start() : showError('게임이 아직 준비되지 않았어요. 잠시 후 다시 눌러 주세요.');
+$('againBtn').onclick = () => api && api.start();
+$('resumeBtn').onclick = () => api && api.setPause(false);
+$('pauseBtn').onclick = () => api && api.togglePause();
+addEventListener('error', e => { if (!api) showError('게임을 시작하지 못했어요. 오류 내용: ' + e.message) });
+
+function canvasTex(w, h, draw) {
+  const cv = document.createElement('canvas');
+  cv.width = w; cv.height = h;
+  draw(cv.getContext('2d'), w, h);
+  const t = new THREE.CanvasTexture(cv);
+  t.anisotropy = 4;
+  return t;
+}
+
+function init() {
+  const R = new THREE.WebGLRenderer({ canvas, antialias: true });
+  R.setPixelRatio(Math.min(devicePixelRatio, 2));
+  R.shadowMap.enabled = true;
+  R.shadowMap.type = THREE.PCFSoftShadowMap;
+  const scene = new THREE.Scene();
+  const HOR = 0xd3ebf5;
+  scene.fog = new THREE.Fog(HOR, 50, 175);
+  const cam = new THREE.PerspectiveCamera(60, 9 / 16, 0.1, 300);
+
+  scene.add(new THREE.HemisphereLight(0xeaf6ff, 0x1d5a86, 0.75));
+  const sun = new THREE.DirectionalLight(0xfff1d6, 0.95);
+  sun.position.set(-8, 20, 10);
+  sun.target.position.set(0, 0, -4);
+  scene.add(sun, sun.target);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(1024, 1024);
+  Object.assign(sun.shadow.camera, { left: -14, right: 14, top: 26, bottom: -26, near: 1, far: 70 });
+  sun.shadow.bias = -0.0008;
+
+  const M = (c, o = {}) => new THREE.MeshPhongMaterial(Object.assign({ color: c, flatShading: true, shininess: 30 }, o));
+  const add = (parent, geo, mat, x = 0, y = 0, z = 0) => {
+    const o = new THREE.Mesh(geo, mat);
+    o.position.set(x, y, z);
+    parent.add(o);
+    return o;
+  };
+  const shadows = g => g.traverse(m => { if (m.isMesh && !m.material.transparent) m.castShadow = true });
+
+  // ---------- 하늘 ----------
+  const sky = new THREE.Group();
+  scene.add(sky);
+  sky.add(new THREE.Mesh(new THREE.SphereGeometry(240, 32, 16), new THREE.ShaderMaterial({
+    side: THREE.BackSide, depthWrite: false, fog: false,
+    uniforms: { top: { value: new THREE.Color(0x2b7fcf) }, hor: { value: new THREE.Color(HOR) } },
+    vertexShader: 'varying vec3 vP;void main(){vec4 w=modelMatrix*vec4(position,1.);vP=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}',
+    fragmentShader: 'uniform vec3 top;uniform vec3 hor;varying vec3 vP;void main(){float h=normalize(vP-cameraPosition).y;gl_FragColor=vec4(mix(hor,top,pow(clamp(h*2.,0.,1.),.55)),1.);}'
+  })));
+  const sunTex = canvasTex(256, 256, (c, w) => {
+    const g = c.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2);
+    g.addColorStop(0, 'rgba(255,255,250,1)'); g.addColorStop(.12, 'rgba(255,250,225,.95)');
+    g.addColorStop(.35, 'rgba(255,230,170,.35)'); g.addColorStop(1, 'rgba(255,220,160,0)');
+    c.fillStyle = g; c.fillRect(0, 0, w, w);
+  });
+  const sunSpr = new THREE.Sprite(new THREE.SpriteMaterial({ map: sunTex, fog: false, depthWrite: false, blending: THREE.AdditiveBlending }));
+  sunSpr.position.set(-45, 42, -200); sunSpr.scale.set(70, 70, 1);
+  sky.add(sunSpr);
+  const cloudTex = canvasTex(256, 128, c => {
+    c.filter = 'blur(5px)';
+    c.fillStyle = 'rgba(255,255,255,.95)';
+    [[60, 85, 34], [105, 62, 44], [150, 72, 40], [195, 88, 30], [128, 92, 36]].forEach(([x, y, r]) => { c.beginPath(); c.arc(x, y, r, 0, 7); c.fill() });
+  });
+  for (let i = 0; i < 9; i++) {
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: cloudTex, fog: false, depthWrite: false, transparent: true, opacity: .75 + Math.random() * .2 }));
+    const a = -Math.PI / 2 + (i / 8 - .5) * 2.6;
+    s.position.set(Math.cos(a) * 200, 22 + Math.random() * 30, Math.sin(a) * 200);
+    const k = 45 + Math.random() * 40;
+    s.scale.set(k, k / 2, 1);
+    sky.add(s);
+  }
+
+  // ---------- 바다 ----------
+  const seaGeo = new THREE.PlaneGeometry(120, 300, 36, 96);
+  seaGeo.rotateX(-Math.PI / 2);
+  const sp = seaGeo.attributes.position, base = sp.array.slice();
+  const col = new THREE.Float32BufferAttribute(new Float32Array(sp.count * 3), 3);
+  seaGeo.setAttribute('color', col);
+  const sea = new THREE.Mesh(seaGeo, new THREE.MeshPhongMaterial({ vertexColors: true, flatShading: true, shininess: 90, specular: 0x6fb6e6 }));
+  sea.position.z = -90;
+  sea.receiveShadow = true;
+  scene.add(sea);
+  const cDeep = new THREE.Color(0x083a66), cMid = new THREE.Color(0x157bb3), cFoam = new THREE.Color(0xe4f5fc), tc = new THREE.Color();
+  function waves(t) {
+    for (let i = 0; i < sp.count; i++) {
+      const x = base[i * 3], z = base[i * 3 + 2] - travel;
+      const h = Math.sin(x * .55 + t * 1.6) * .15 + Math.sin(z * .32 + t * .9) * .2 + Math.sin((x + z) * .9 + t * 2.3) * .06;
+      sp.array[i * 3 + 1] = h;
+      tc.copy(cDeep).lerp(cMid, Math.min(1, Math.max(0, (h + .42) / .84)));
+      if (h > .27) tc.lerp(cFoam, Math.min(1, (h - .27) * 5));
+      col.setXYZ(i, tc.r, tc.g, tc.b);
+    }
+    sp.needsUpdate = true;
+    col.needsUpdate = true;
+  }
+
+  // 항로 경계 부표 줄
+  const railGeo = new THREE.CylinderGeometry(.2, .26, .5, 10);
+  const railMats = [M(0xff6b1a), M(0xf4f4f4)];
+  const rails = [];
+  for (let i = 0; i < 28; i++) for (const s of [-1, 1]) {
+    const b = add(scene, railGeo, railMats[i % 2], s * 5.2);
+    rails.push({ m: b, o: i * 4.5 });
+  }
+  const rope = M(0xffc94a);
+  for (const s of [-1, 1]) add(scene, new THREE.BoxGeometry(.05, .05, 130), rope, s * 5.2, .2, -50);
+
+  // 먼 섬과 등대
+  const green = M(0x4f7d63), stone = M(0x7f8c94), whiteM = M(0xf6f7f9), redM = M(0xd62828);
+  [[-38, -140, 12, 8, green], [44, -150, 15, 10, stone], [-70, -120, 9, 5, stone], [75, -128, 10, 6, green]].forEach(([x, z, r, h, m]) => {
+    add(scene, new THREE.ConeGeometry(r, h, 9), m, x, h / 2 - .6, z);
+  });
+  const lh = new THREE.Group();
+  add(lh, new THREE.CylinderGeometry(.7, 1, 6, 10), whiteM, 0, 3);
+  add(lh, new THREE.CylinderGeometry(.72, .82, 1.2, 10), redM, 0, 2.4);
+  add(lh, new THREE.CylinderGeometry(.9, .9, .4, 10), M(0x22303a), 0, 6.2);
+  add(lh, new THREE.ConeGeometry(.9, 1, 10), redM, 0, 6.9);
+  lh.position.set(-38, 7, -140);
+  scene.add(lh);
+
+  // ---------- 해경 경비함 ----------
+  function hullShape(w, stern, mid, bow) {
+    const s = new THREE.Shape();
+    s.moveTo(-w, -stern); s.lineTo(w, -stern); s.lineTo(w, mid);
+    s.quadraticCurveTo(w * .95, bow * .74, 0, bow);
+    s.quadraticCurveTo(-w * .95, bow * .74, -w, mid);
+    s.closePath();
+    return s;
+  }
+  function hullGeo(w, stern, mid, bow, h, bevel = .04) {
+    const g = new THREE.ExtrudeGeometry(hullShape(w, stern, mid, bow), { depth: h, bevelEnabled: bevel > 0, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 2, curveSegments: 12 });
+    g.rotateX(-Math.PI / 2);
+    return g;
+  }
+  const NAVY = 0x13294b, ORANGE = 0xff6b1a;
+  const ship = (() => {
+    const g = new THREE.Group();
+    const W = M(0xf6f7f9, { shininess: 60 }), N = M(NAVY), O = M(ORANGE), D = M(0x142230, { shininess: 90, specular: 0x88aacc }), Gy = M(0x9aa6ae);
+    add(g, hullGeo(.82, 1.8, .6, 2.32, .16), N, 0, -.12);
+    add(g, hullGeo(.8, 1.78, .6, 2.3, .76), W, 0, .02);
+    add(g, hullGeo(.72, 1.7, .6, 2.1, .03, 0), Gy, 0, .82);
+    for (const s of [-1, 1]) {
+      const n = add(g, new THREE.BoxGeometry(.03, .62, .34), N, s * .85, .44, .2); n.rotation.x = -.45;
+      const o = add(g, new THREE.BoxGeometry(.03, .62, .12), O, s * .85, .44, .48); o.rotation.x = -.45;
+      add(g, new THREE.BoxGeometry(.03, .04, 2.3), D, s * .74, 1.08, .55);
+      for (let k = 0; k < 6; k++) add(g, new THREE.BoxGeometry(.03, .24, .03), D, s * .74, .96, -.5 + k * .44);
+    }
+    // 선수 번호
+    const numTex = canvasTex(256, 96, (c, w, h) => {
+      c.fillStyle = '#13294b'; c.font = '900 70px Outfit, Arial, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+      c.fillText('3012', w / 2, h / 2 + 4);
+    });
+    const numMat = new THREE.MeshBasicMaterial({ map: numTex, transparent: true });
+    for (const s of [-1, 1]) {
+      const p = add(g, new THREE.PlaneGeometry(.7, .26), numMat, s * .855, .5, -.35);
+      p.rotation.y = s * Math.PI / 2;
+    }
+    // 선교(브리지)
+    const prof = new THREE.Shape();
+    prof.moveTo(.95, 0); prof.lineTo(-.4, 0); prof.lineTo(-.62, .72); prof.lineTo(.95, .72); prof.closePath();
+    const brG = new THREE.ExtrudeGeometry(prof, { depth: 1.2, bevelEnabled: true, bevelThickness: .03, bevelSize: .03, bevelSegments: 1 });
+    brG.rotateY(-Math.PI / 2); brG.translate(.6, 0, 0);
+    add(g, brG, W, 0, .84, 0);
+    const fw = add(g, new THREE.BoxGeometry(1.1, .24, .04), D, 0, 1.38, -.56); fw.rotation.x = -.3;
+    add(g, new THREE.BoxGeometry(1.27, .17, .95), D, 0, 1.38, .4);
+    add(g, new THREE.BoxGeometry(.9, .06, .9), Gy, 0, 1.62, .45);
+    add(g, new THREE.BoxGeometry(.7, .32, .5), W, 0, 1.8, .55);
+    // 마스트와 레이더
+    add(g, new THREE.CylinderGeometry(.04, .05, 1.1, 8), D, 0, 2.4, .62);
+    add(g, new THREE.BoxGeometry(.8, .04, .05), D, 0, 2.55, .62);
+    add(g, new THREE.SphereGeometry(.13, 12, 8), whiteM, 0, 2.72, .62);
+    const radar = add(g, new THREE.BoxGeometry(.75, .05, .08), D, 0, 2.98, .62);
+    add(g, new THREE.CylinderGeometry(.015, .015, .5, 4), D, .35, 2.8, .62);
+    // 경광등
+    const lg = new THREE.BoxGeometry(.24, .1, .14);
+    const redOn = new THREE.MeshBasicMaterial({ color: 0xff3030 }), blueOn = new THREE.MeshBasicMaterial({ color: 0x3a7bff }), off = new THREE.MeshBasicMaterial({ color: 0x334455 });
+    const red = add(g, lg, redOn, -.15, 2.0, .38), blue = add(g, lg, blueOn, .15, 2.0, .38);
+    const glowTex = canvasTex(64, 64, (c, w) => {
+      const gr = c.createRadialGradient(32, 32, 0, 32, 32, 32);
+      gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+      c.fillStyle = gr; c.fillRect(0, 0, w, w);
+    });
+    const mkGlow = (c, x) => {
+      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: c, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
+      s.position.set(x, 2.02, .38); s.scale.set(.55, .55, 1); g.add(s); return s;
+    };
+    const rg = mkGlow(0xff3030, -.15), bg = mkGlow(0x3a7bff, .15);
+    // 구명정
+    const lb = new THREE.SphereGeometry(.17, 10, 8);
+    for (const s of [-1, 1]) {
+      const b = add(g, lb, O, s * .62, 1.18, 1.2); b.scale.set(1, .9, 2.3);
+      add(g, new THREE.BoxGeometry(.03, .3, .03), D, s * .7, 1.0, .95);
+      add(g, new THREE.BoxGeometry(.03, .3, .03), D, s * .7, 1.0, 1.45);
+    }
+    // 선미 표기
+    const sternTex = canvasTex(320, 112, (c, w, h) => {
+      c.fillStyle = '#13294b'; c.textAlign = 'center'; c.textBaseline = 'middle';
+      c.font = '900 40px "Noto Sans KR", sans-serif'; c.fillText('해양경찰', w / 2, 36);
+      c.font = '800 34px Outfit, Arial, sans-serif'; c.fillText('3012', w / 2, 82);
+    });
+    add(g, new THREE.PlaneGeometry(1.2, .42), new THREE.MeshBasicMaterial({ map: sternTex, transparent: true }), 0, .42, 1.83);
+    shadows(g);
+    scene.add(g);
+    return { g, red, blue, rg, bg, radar, redOn, blueOn, off };
+  })();
+
+  // ---------- 장애물 & 아이템 ----------
+  const G = {
+    rock: new THREE.DodecahedronGeometry(1.1, 0),
+    rock2: new THREE.DodecahedronGeometry(.6, 0),
+    rock3: new THREE.DodecahedronGeometry(.45, 0),
+    buoyBody: new THREE.CylinderGeometry(.42, .55, .9, 14),
+    buoyBand: new THREE.CylinderGeometry(.44, .46, .18, 14),
+    buoyCage: new THREE.CylinderGeometry(.18, .3, .6, 6, 1, true),
+    buoyLamp: new THREE.SphereGeometry(.12, 10, 8),
+    cont: new THREE.BoxGeometry(2.2, 1.2, 1.4),
+    contRib: new THREE.BoxGeometry(2.24, .07, 1.44),
+    contDoor: new THREE.BoxGeometry(.05, 1.1, 1.3),
+    boatHull: hullGeo(.62, 1.3, .3, 1.7, .55),
+    boatCab: new THREE.BoxGeometry(.85, .5, .7),
+    boatMotor: new THREE.BoxGeometry(.3, .45, .3),
+    ring: new THREE.TorusGeometry(.42, .14, 10, 20),
+    ringBand: new THREE.TorusGeometry(.42, .145, 6, 4, .45),
+    head: new THREE.SphereGeometry(.2, 14, 10),
+    arm: new THREE.BoxGeometry(.09, .5, .09),
+    glow: new THREE.RingGeometry(.85, 1.05, 32),
+    foam: new THREE.RingGeometry(.6, 1.25, 28),
+    kit: new THREE.BoxGeometry(.85, .65, .6),
+    handle: new THREE.TorusGeometry(.18, .04, 6, 12, Math.PI),
+    crossA: new THREE.BoxGeometry(.4, .12, .62),
+    crossB: new THREE.BoxGeometry(.12, .4, .62),
+  };
+  G.glow.rotateX(-Math.PI / 2);
+  G.foam.rotateX(-Math.PI / 2);
+  const MT = {
+    rock: M(0x6d757c), rockD: M(0x4c545b), rockL: M(0x8d969c), red: M(0xd62828), white: M(0xf4f4f4), yellow: M(0xffd23f),
+    cont: [M(0xc9483a), M(0x2f8f6f), M(0xd99a22), M(0x3567b5)], rib: M(0x22303a),
+    dark: M(0x2b3a3f), cab: M(0x5b6b5e), gray: M(0x8a9099), black: M(0x15191c),
+    orange: M(ORANGE), skin: M(0xf2c9a0), shirt: M(0x2a6bff),
+    lamp: new THREE.MeshBasicMaterial({ color: 0xfff27a }),
+    foam: new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .55, depthWrite: false }),
+    glowY: new THREE.MeshBasicMaterial({ color: 0xfff27a, transparent: true, opacity: .85, side: THREE.DoubleSide, depthWrite: false }),
+    glowG: new THREE.MeshBasicMaterial({ color: 0x7dffb0, transparent: true, opacity: .85, side: THREE.DoubleSide, depthWrite: false }),
+  };
+  const foam = (g, s) => { const f = add(g, G.foam, MT.foam, 0, .12); f.scale.setScalar(s); return f };
+
+  const MAKE = {
+    rock() {
+      const g = new THREE.Group();
+      const r = add(g, G.rock, MT.rock, 0, .25); r.scale.y = .9; r.rotation.set(Math.random() * 3, Math.random() * 3, 0);
+      add(g, G.rock2, MT.rockD, .75, .05, .45).rotation.set(Math.random() * 3, 0, Math.random() * 3);
+      add(g, G.rock3, MT.rockL, -.7, .05, -.3).rotation.set(0, Math.random() * 3, Math.random() * 3);
+      foam(g, 1.35);
+      return { g, w: 2.1, d: 2 };
+    },
+    buoy() {
+      const g = new THREE.Group();
+      add(g, G.buoyBody, MT.red, 0, .35);
+      add(g, G.buoyBand, MT.white, 0, .55);
+      add(g, G.buoyCage, MT.red, 0, 1.1);
+      const lamp = add(g, G.buoyLamp, MT.lamp, 0, 1.48);
+      foam(g, .8);
+      return { g, w: 1.1, d: 1.1, lamp };
+    },
+    cont() {
+      const g = new THREE.Group();
+      const c = add(g, G.cont, MT.cont[Math.random() * 4 | 0], 0, .3);
+      for (const y of [-.45, -.15, .15, .45]) add(c, G.contRib, MT.rib, 0, y);
+      add(c, G.contDoor, MT.rib, 1.11, 0);
+      c.rotation.set(.12, (Math.random() - .5) * .5, (Math.random() - .5) * .2);
+      foam(g, 1.5);
+      return { g, w: 2.3, d: 1.7 };
+    },
+    smuggler() {
+      const g = new THREE.Group(), b = new THREE.Group();
+      add(b, G.boatHull, MT.dark, 0, -.05);
+      add(b, G.boatCab, MT.cab, 0, .75, .3);
+      add(b, G.boatMotor, MT.black, 0, .45, 1.45);
+      g.add(b);
+      foam(g, 1.6);
+      return { g, w: 1.7, d: 2.6, vx: (Math.random() < .5 ? -1 : 1) * (2.2 + Math.random() * 1.5), body: b };
+    },
+    rescue() {
+      const g = new THREE.Group();
+      add(g, G.ring, MT.orange, 0, .15).rotation.x = Math.PI / 2;
+      for (let k = 0; k < 4; k++) { const band = add(g, G.ringBand, MT.white, 0, .15); band.rotation.set(Math.PI / 2, 0, k * Math.PI / 2) }
+      add(g, G.head, MT.skin, 0, .52);
+      const arm = add(g, G.arm, MT.shirt, .28, .62); arm.rotation.z = -.5;
+      const glow = add(g, G.glow, MT.glowY, 0, .08);
+      foam(g, .7);
+      return { g, w: 1.6, d: 1.6, kind: 'rescue', arm, glow };
+    },
+    repair() {
+      const g = new THREE.Group(), k = new THREE.Group();
+      add(k, G.kit, MT.yellow);
+      add(k, G.handle, MT.black, 0, .32);
+      add(k, G.crossA, MT.red); add(k, G.crossB, MT.red);
+      k.position.y = .85;
+      g.add(k);
+      const glow = add(g, G.glow, MT.glowG, 0, .08);
+      return { g, w: 1.6, d: 1.6, kind: 'repair', spin: k, glow };
+    },
+  };
+
+  // 물보라 & 항적
+  const splashGeo = new THREE.SphereGeometry(.12, 6, 4), splashMat = M(0xffffff);
+  const splash = Array.from({ length: 70 }, () => {
+    const m = add(scene, splashGeo, splashMat); m.visible = false;
+    return { m, v: new THREE.Vector3() };
+  });
+  let si = 0;
+  function spray(x, y, z, vx, vy, vz, s = 1) {
+    const p = splash[si++ % splash.length];
+    p.m.visible = true; p.m.position.set(x, y, z); p.m.scale.setScalar(s);
+    p.v.set(vx, vy, vz);
+  }
+  function burst(x, z, n = 18) {
+    for (let i = 0; i < n; i++) spray(x + (Math.random() - .5), .5, z, (Math.random() - .5) * 6, 3 + Math.random() * 5, (Math.random() - .5) * 4, .7 + Math.random() * .6);
+  }
+  const wakeGeo = new THREE.CircleGeometry(.35, 10);
+  wakeGeo.rotateX(-Math.PI / 2);
+  const wake = Array.from({ length: 50 }, () => {
+    const m = add(scene, wakeGeo, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false }));
+    return { m, life: 0, vx: 0 };
+  });
+  let wi = 0, wt = 0, bt = 0;
+
+  // ---------- 상태 ----------
+  let state = 'ready', travel = 0, speed = 8, lane = 1, shipX = 0, hp = MAX_HP, rescued = 0;
+  let inv = 0, shake = 0, nextSpawn = 35, t = 0, objs = [], overTimer = 0;
+  const setState = s => { state = s; game.dataset.state = s };
+
+  const hpEls = [...$('hp').children];
+  function hud() {
+    hpEls.forEach((e, i) => e.classList.toggle('on', i < hp));
+    $('rescue').textContent = '구조 ' + rescued + '명';
+    $('dnum').textContent = Math.floor(travel);
+  }
+  function clearObjs() {
+    objs.forEach(o => scene.remove(o.g));
+    objs = [];
+  }
+  function reset() {
+    clearObjs();
+    travel = 0; lane = 1; shipX = 0; hp = MAX_HP; rescued = 0; inv = 0; nextSpawn = 35;
+    hud();
+  }
+  function place(kind, x, z) {
+    const o = MAKE[kind]();
+    o.kind = o.kind || 'hit';
+    o.ph = Math.random() * 6;
+    o.g.position.set(x, 0, z);
+    shadows(o.g);
+    scene.add(o.g);
+    objs.push(o);
+  }
+  function spawnRow() {
+    const z = -115;
+    const diff = Math.min(1, travel / 1500);
+    const order = [0, 1, 2].sort(() => Math.random() - .5);
+    if (travel > 250 && Math.random() < .12 + .1 * diff) {
+      place('smuggler', LANES[order[0]], z);
+    } else {
+      const n = Math.random() < .3 + .4 * diff ? 2 : 1;
+      const kinds = ['rock', 'buoy', 'cont'];
+      for (let i = 0; i < n; i++) place(kinds[Math.random() * 3 | 0], LANES[order[i]], z);
+      const free = LANES[order[2]];
+      const r = Math.random();
+      if (hp < MAX_HP && r < .07) place('repair', free, z);
+      else if (r < .32) place('rescue', free, z);
+    }
+    nextSpawn = travel + 22 - 9 * diff + Math.random() * 6;
+  }
+
+  // ---------- 소리 ----------
+  let ac;
+  function sfx(k) {
+    try {
+      ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+      if (ac.state === 'suspended') ac.resume();
+      const tone = (f, d, type = 'sine', v = .1, at = 0, f2) => {
+        const o = ac.createOscillator(), g = ac.createGain(), s = ac.currentTime + at;
+        o.type = type;
+        o.frequency.setValueAtTime(f, s);
+        if (f2) o.frequency.exponentialRampToValueAtTime(f2, s + d);
+        g.gain.setValueAtTime(v, s);
+        g.gain.exponentialRampToValueAtTime(.001, s + d);
+        o.connect(g).connect(ac.destination);
+        o.start(s); o.stop(s + d);
+      };
+      if (k === 'move') tone(520, .07, 'triangle', .05, 0, 700);
+      if (k === 'hit') { tone(150, .4, 'sawtooth', .14, 0, 45); tone(90, .3, 'square', .06) }
+      if (k === 'rescue') { tone(660, .1, 'sine', .12); tone(990, .18, 'sine', .12, .1) }
+      if (k === 'repair') { tone(440, .1, 'square', .05); tone(660, .1, 'square', .05, .08); tone(880, .15, 'square', .05, .16) }
+      if (k === 'start') { tone(700, .3, 'sine', .07, 0, 950); tone(950, .3, 'sine', .07, .3, 700) }
+      if (k === 'over') tone(400, .7, 'triangle', .12, 0, 110);
+    } catch (e) {}
+  }
+  function pop(txt, cls) {
+    const d = document.createElement('div');
+    d.className = 'pop ' + cls;
+    d.textContent = txt;
+    game.append(d);
+    setTimeout(() => d.remove(), 1000);
+  }
+  function flash() {
+    const f = $('flash');
+    f.style.transition = 'none'; f.style.opacity = 1;
+    requestAnimationFrame(() => { f.style.transition = ''; f.style.opacity = 0 });
+  }
+
+  // ---------- 진행 ----------
+  function start() {
+    if (state === 'play') return;
+    clearTimeout(overTimer);
+    reset();
+    setState('play');
+    $('start').hidden = $('over').hidden = $('paused').hidden = true;
+    sfx('start');
+  }
+  function setPause(on) {
+    if (on && state === 'play') { setState('pause'); $('paused').hidden = false }
+    else if (!on && state === 'pause') { setState('play'); $('paused').hidden = true; last = performance.now() }
+  }
+  function gameOver() {
+    setState('over');
+    sfx('over');
+    const score = Math.floor(travel) + rescued * 50;
+    const rec = score > best;
+    if (rec) {
+      best = score;
+      try { localStorage.setItem(KEY, best) } catch (e) {}
+    }
+    $('oDist').textContent = Math.floor(travel) + 'm';
+    $('oRes').textContent = rescued + '명';
+    $('oScore').textContent = score;
+    $('oBest').textContent = best;
+    $('bestStart').textContent = best;
+    $('newRec').hidden = !rec;
+    overTimer = setTimeout(() => { $('over').hidden = false; $('againBtn').focus() }, 1000);
+  }
+  function collide(o, i) {
+    scene.remove(o.g);
+    objs.splice(i, 1);
+    if (o.kind === 'rescue') {
+      rescued++; sfx('rescue'); pop('+50 구조 성공', 'good'); burst(o.g.position.x, o.g.position.z, 8);
+    } else if (o.kind === 'repair') {
+      hp = Math.min(MAX_HP, hp + 1); sfx('repair'); pop('선체 수리 완료', 'fix');
+    } else {
+      burst(o.g.position.x, o.g.position.z);
+      if (inv > 0) return;
+      hp--; inv = 1.6; shake = .5; flash(); sfx('hit');
+      if (navigator.vibrate) try { navigator.vibrate(120) } catch (e) {}
+      if (hp <= 0) gameOver();
+    }
+    hud();
+  }
+
+  // ---------- 입력 ----------
+  function move(d) {
+    if (state !== 'play') return;
+    const n = Math.max(0, Math.min(2, lane + d));
+    if (n !== lane) { lane = n; sfx('move') }
+  }
+  addEventListener('keydown', e => {
+    const k = e.key;
+    if (k === 'ArrowLeft' || k === 'a' || k === 'A') { move(-1); e.preventDefault() }
+    else if (k === 'ArrowRight' || k === 'd' || k === 'D') { move(1); e.preventDefault() }
+    else if (k === 'Escape' || k === 'p' || k === 'P') setPause(state === 'play');
+    else if ((k === ' ' || k === 'Enter') && e.target.tagName !== 'BUTTON') {
+      if (state === 'ready' || (state === 'over' && !$('over').hidden)) { start(); e.preventDefault() }
+      else if (state === 'pause') { setPause(false); e.preventDefault() }
+    }
+  });
+  let px = null;
+  canvas.addEventListener('pointerdown', e => { px = e.clientX });
+  canvas.addEventListener('pointerup', e => {
+    if (px == null) return;
+    const dx = e.clientX - px;
+    if (Math.abs(dx) > 25) move(dx > 0 ? 1 : -1);
+    else {
+      const r = canvas.getBoundingClientRect();
+      move(e.clientX < r.left + r.width / 2 ? -1 : 1);
+    }
+    px = null;
+  });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) setPause(true) });
+
+  const ro = new ResizeObserver(() => {
+    const w = game.clientWidth, h = game.clientHeight;
+    R.setSize(w, h, false);
+    cam.aspect = w / h;
+    cam.updateProjectionMatrix();
+  });
+  ro.observe(game);
+
+  // ---------- 루프 ----------
+  const camPos = new THREE.Vector3(), camLook = new THREE.Vector3(), tp = new THREE.Vector3(), tl = new THREE.Vector3(), pp = new THREE.Vector3(), pl = new THREE.Vector3();
+  let camU = 0, last = performance.now();
+  function frame(now) {
+    requestAnimationFrame(frame);
+    const dt = Math.min(.05, (now - last) / 1000);
+    last = now;
+    if (state === 'pause') { R.render(scene, cam); return }
+    t += dt;
+
+    if (state === 'play') speed = 16 + Math.min(28, travel / 55);
+    else if (state === 'ready') speed = 8;
+    else speed = Math.max(0, speed - dt * 18);
+    travel += speed * dt;
+    if (state === 'play') {
+      if (travel >= nextSpawn) spawnRow();
+      $('dnum').textContent = Math.floor(travel);
+    }
+
+    waves(t);
+    for (const r of rails) {
+      r.m.position.z = ((r.o + travel) % 126) - 114;
+      r.m.position.y = .15 + Math.sin(t * 2 + r.o) * .08;
+    }
+
+    // 배
+    const tx = LANES[lane];
+    shipX += (tx - shipX) * Math.min(1, dt * 10);
+    const lean = shipX - tx;
+    const g = ship.g;
+    g.position.set(shipX, Math.sin(t * 2.2) * .07 - .05, SHIP_Z);
+    g.rotation.set(Math.sin(t * 2.2 + 1) * .025, lean * .12, lean * .15 + Math.sin(t * 1.7) * .03 + (state === 'over' ? .25 : 0));
+    inv = Math.max(0, inv - dt);
+    g.visible = inv <= 0 || Math.floor(inv * 12) % 2 === 0;
+    const blink = Math.sin(t * 12) > 0;
+    ship.red.material = blink ? ship.redOn : ship.off;
+    ship.blue.material = blink ? ship.off : ship.blueOn;
+    ship.rg.visible = blink; ship.bg.visible = !blink;
+    ship.radar.rotation.y += dt * 3;
+
+    // 항적
+    wt += dt;
+    if (wt > .03 && speed > 1) {
+      wt = 0;
+      for (const s of [-.55, .55]) {
+        const w = wake[wi++ % wake.length];
+        w.life = 1; w.vx = s * 1.6;
+        w.m.position.set(shipX + s + (Math.random() - .5) * .2, .34, SHIP_Z + 1.9);
+      }
+    }
+    for (const w of wake) {
+      if (w.life <= 0) continue;
+      w.life -= dt * 1.2;
+      w.m.position.z += speed * dt * .9;
+      w.m.position.x += w.vx * dt;
+      w.m.scale.set(.6 + (1 - w.life) * 2.4, 1, .6 + (1 - w.life) * 1.4);
+      w.m.material.opacity = Math.max(0, w.life) * .75;
+    }
+    // 선수 물보라
+    bt += dt;
+    if (bt > .07 && speed > 10 && state === 'play') {
+      bt = 0;
+      const s = Math.random() < .5 ? -1 : 1;
+      spray(shipX + s * .5, .3, SHIP_Z - 1.6, s * (1 + Math.random()), 2 + Math.random() * 1.5, 0, .5 + Math.random() * .4);
+    }
+    for (const s of splash) {
+      if (!s.m.visible) continue;
+      s.v.y -= 14 * dt;
+      s.m.position.addScaledVector(s.v, dt);
+      s.m.position.z += speed * dt;
+      if (s.m.position.y < -.3) s.m.visible = false;
+    }
+
+    // 장애물
+    for (let i = objs.length - 1; i >= 0; i--) {
+      const o = objs[i], p = o.g.position;
+      p.z += speed * dt;
+      p.y = Math.sin(t * 2 + o.ph) * .08;
+      if (o.vx) {
+        p.x += o.vx * dt;
+        if (Math.abs(p.x) > 3.3) { o.vx *= -1; p.x = Math.sign(p.x) * 3.3 }
+        o.body.rotation.y += ((o.vx > 0 ? -.5 : .5) - o.body.rotation.y) * Math.min(1, dt * 4);
+      }
+      if (o.spin) o.spin.rotation.y += dt * 2.2;
+      if (o.arm) o.arm.rotation.z = -.5 + Math.sin(t * 8 + o.ph) * .45;
+      if (o.glow) o.glow.scale.setScalar(1 + Math.sin(t * 5 + o.ph) * .12);
+      if (o.lamp) o.lamp.visible = Math.sin(t * 4 + o.ph) > 0;
+      if (p.z > 16) { scene.remove(o.g); objs.splice(i, 1); continue }
+      if (state === 'play' &&
+          Math.abs(p.z - SHIP_Z) < (o.d + 3.4) / 2 * .8 &&
+          Math.abs(p.x - shipX) < (o.w + 1.6) / 2 * .82) collide(o, i);
+    }
+
+    // 카메라: 대기 화면은 경비함 근접 샷, 출항하면 뒤쪽 추적 시점
+    camU = state === 'ready' ? 0 : Math.min(1, camU + dt / 1.4);
+    const e = camU * camU * (3 - 2 * camU);
+    const a = -.75 + Math.sin(t * .2) * .3;
+    tp.set(shipX + Math.sin(a) * 9.5, 3.2, SHIP_Z - Math.cos(a) * 9.5);
+    tl.set(shipX, -2.6, SHIP_Z + .4);
+    tp.lerp(pp.set(shipX * .35, 7.4, SHIP_Z + 11), e);
+    tl.lerp(pl.set(shipX * .35, 0, SHIP_Z - 16), e);
+    tp.y += Math.sin(Math.PI * e) * 6;
+    camPos.copy(tp); camLook.copy(tl);
+    shake = Math.max(0, shake - dt);
+    cam.position.set(camPos.x + (Math.random() - .5) * shake, camPos.y + (Math.random() - .5) * shake, camPos.z);
+    cam.lookAt(camLook);
+    sky.position.copy(cam.position);
+
+    R.render(scene, cam);
+  }
+  hud();
+  requestAnimationFrame(frame);
+  return { start, setPause, togglePause: () => setPause(state === 'play') };
+}
+
+const hot = window.claude?.hot;
+try { hot?.snapshot?.(() => ({ best })) } catch (e) {}
+boot(hot?.data ?? {});
+try { hot?.ready?.(d => boot(d)) } catch (e) {}
+}
+</script>
+</body>
+</html>
